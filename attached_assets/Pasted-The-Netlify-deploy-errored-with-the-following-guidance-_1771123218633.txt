@@ -1,0 +1,118 @@
+The Netlify deploy errored, with the following guidance provided:
+
+Diagnosis
+- Relevant log lines: [line 56](#L56) (build command), [line 58](#L58) (tsc && vite build), and the TypeScript error at [line 59](#L59).
+- Error type & cause: TypeScript error TS6053 — the build fails because tsc cannot find tsconfig.node.json referenced by your tsconfig. The log shows: tsconfig.json(21,18): error TS6053: File '/opt/build/repo/tsconfig.node.json' not found ([line 59](#L59)). Your repo's tsconfig.json is referencing a tsconfig.node.json that is not present in the repository (or not committed).
+
+Why this happens
+- Your package.json build script runs tsc before vite ([line 58](#L58)), and tsc requires the referenced tsconfig.node.json file. If the file was never added or was accidentally omitted from the repo, tsc fails and the Netlify build aborts.
+
+Solution
+1) Verify the file is committed
+- First confirm whether tsconfig.node.json exists in your project root and is committed to the repo. If it is missing, add it (see step 2).
+- You can also inspect your tsconfig.json in the repo to see how it's referencing the node config: https://github.com/itsnaruto045-hub/LUCIz/blob/main/tsconfig.json
+
+2) Add a tsconfig.node.json to the repo (recommended)
+- Create a file at tsconfig.node.json in the project root and commit it. Example minimal tsconfig.node.json that works for many Vite+TS projects:
+
+```json
+{
+  "compilerOptions": {
+    "composite": true,
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "skipLibCheck": true,
+    "target": "ES2020"
+  },
+  "include": ["vite.config.ts"]
+}
+```
+
+- Save, commit, and push:
+  - git add tsconfig.node.json
+  - git commit -m "Add tsconfig.node.json for build"
+  - git push
+
+3) Alternative: remove tsc from the build step (if you intentionally don't want to run tsc during CI)
+- Edit package.json to change build script from "tsc && vite build" to "vite build" (but only do this if you accept skipping tsc type checking in CI).
+- Example package.json change:
+
+```json
+"scripts": {
+  "build": "vite build",
+  ...
+}
+```
+
+- Commit and push the change.
+
+Verify locally before pushing:
+- Run npm run build locally to confirm the error is resolved.
+
+Notes
+- The root cause is missing tsconfig.node.json referenced by tsconfig.json (TS6053). Adding the file to the repo (or adjusting your build script) resolves the Netlify failure.
+
+The relevant error logs are:
+
+Line 0: build-image version: fbc53cb3bf0a666da624bbd8817fbc7307dd7700 (noble-new-builds)
+Line 1: buildbot version: 7bbcb2917d4d3a315029a5def09c850276396d6e
+Line 2: Fetching cached dependencies
+Line 3: Failed to fetch cache, continuing with build
+Line 4: Starting to prepare the repo for build
+Line 5: No cached dependencies found. Cloning fresh repo
+Line 6: git clone --filter=blob:none https://github.com/itsnaruto045-hub/LUCIz
+Line 7: Preparing Git Reference refs/heads/main
+Line 8: Starting to install dependencies
+Line 9: mise [36m~/.config/mise/config.toml[0m tools: [34mpython[0m@3.14.3
+Line 10: mise [36m~/.config/mise/config.toml[0m tools: [34mruby[0m@3.4.8
+Line 11: mise [36m~/.config/mise/config.toml[0m tools: [34mgo[0m@1.26.0
+Line 12: v22.22.0 is already installed.
+Line 13: Now using node v22.22.0 (npm v10.9.4)
+Line 14: Enabling Node.js Corepack
+Line 15: No npm workspaces detected
+Line 16: Installing npm packages using npm version 10.9.4
+Line 17: npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+npm warn deprecated glob@10.5.0: Ol
+Line 18: added 150 packages in 8s
+Line 19: npm packages installed
+Line 20: Successfully installed dependencies
+Line 21: Detected 1 framework(s)
+Line 22: "vite" at version "6.4.1"
+Line 23: Starting build script
+Line 24: Section completed: initializing
+Line 25: [96m[1m​[22m[39m
+Line 26: [96m[1mNetlify Build                                                 [22m[39m
+Line 27: [96m[1m────────────────────────────────────────────────────────────────[22m[39m
+Line 49: [36m[1m​[22m[39m
+Line 50: [36m[1m❯ Loading extensions[22m[39m
+Line 51:    - neon
+Line 52: [96m[1m​[22m[39m
+Line 53: [96m[1mBuild command from Netlify app                                [22m[39m
+Line 54: [96m[1m────────────────────────────────────────────────────────────────[22m[39m
+Line 55: ​
+Line 56: [36m$ npm run build[39m
+Line 57: > luci-ai@1.0.0 build
+Line 58: > tsc && vite build
+Line 59: tsconfig.json(21,18): error TS6053: File '/opt/build/repo/tsconfig.node.json' not found.
+Line 60: [91m[1m​[22m[39m
+Line 61: [91m[1m"build.command" failed                                        [22m[39m
+Line 62: [91m[1m────────────────────────────────────────────────────────────────[22m[39m
+Line 63: ​
+Line 64:   [31m[1mError message[22m[39m
+Line 65:   Command failed with exit code 2: npm run build
+Line 66: ​
+Line 67:   [31m[1mError location[22m[39m
+Line 68:   In Build command from Netlify app:
+Line 69:   npm run build
+Line 70: ​
+Line 71:   [31m[1mResolved config[22m[39m
+Line 72:   build:
+Line 73:     command: npm run build
+Line 74:     commandOrigin: ui
+Line 75:     publish: /opt/build/repo/dist
+Line 76:     publishOrigin: ui
+Line 77: Build failed due to a user error: Build script returned non-zero exit code: 2
+Line 78: Failed during stage 'building site': Build script returned non-zero exit code: 2
+Line 79: Failing build: Failed to build site
+Line 80: Finished processing build request in 31.058s
+Line 81: [ERROR] Deploy logs are currently unavailable. We are working on resolving the issue.
